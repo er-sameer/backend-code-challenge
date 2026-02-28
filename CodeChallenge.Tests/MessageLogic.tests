@@ -1,0 +1,125 @@
+using Xunit;
+using Moq;
+using FluentAssertions;
+using MessagesApi.Logic;
+using MessagesApi.Models;
+using MessagesApi.Repositories;
+
+public class MessageLogicTests
+{
+    private readonly Mock<IMessageRepository> _repositoryMock;
+    private readonly MessageLogic _logic;
+
+    public MessageLogicTests()
+    {
+        _repositoryMock = new Mock<IMessageRepository>();
+        _logic = new MessageLogic(_repositoryMock.Object);
+    }
+
+    [Fact]
+    public async Task Create_Should_Return_Success_When_Valid()
+    {
+        var orgId = Guid.NewGuid();
+
+        _repositoryMock
+            .Setup(r => r.GetAllAsync(orgId))
+            .ReturnsAsync(new List<Message>());
+
+        _repositoryMock
+            .Setup(r => r.CreateAsync(It.IsAny<Message>()))
+            .ReturnsAsync((Message m) => m);
+
+        var result = await _logic.CreateAsync(orgId, "Valid Title", "Valid content with enough length");
+
+        result.Type.Should().Be(ResultType.Success);
+        result.Data.Should().NotBeNull();
+        result.Data!.Title.Should().Be("Valid Title");
+    }
+
+    [Fact]
+    public async Task Create_Should_Return_Conflict_When_Duplicate_Title()
+    {
+        var orgId = Guid.NewGuid();
+
+        var existing = new Message
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = orgId,
+            Title = "Duplicate"
+        };
+
+        _repositoryMock
+            .Setup(r => r.GetAllAsync(orgId))
+            .ReturnsAsync(new List<Message> { existing });
+
+        var result = await _logic.CreateAsync(orgId, "Duplicate", "Valid content here");
+
+        result.Type.Should().Be(ResultType.Conflict);
+    }
+
+    [Fact]
+    public async Task Create_Should_Return_ValidationError_When_Content_Invalid()
+    {
+        var orgId = Guid.NewGuid();
+
+        _repositoryMock
+            .Setup(r => r.GetAllAsync(orgId))
+            .ReturnsAsync(new List<Message>());
+
+        var result = await _logic.CreateAsync(orgId, "Title", "short");
+
+        result.Type.Should().Be(ResultType.ValidationError);
+    }
+
+    [Fact]
+    public async Task Update_Should_Return_NotFound_When_Message_Not_Exists()
+    {
+        var orgId = Guid.NewGuid();
+        var messageId = Guid.NewGuid();
+
+        _repositoryMock
+            .Setup(r => r.GetByIdAsync(orgId, messageId))
+            .ReturnsAsync((Message?)null);
+
+        var result = await _logic.UpdateAsync(orgId, messageId, "Title", "Valid content here");
+
+        result.Type.Should().Be(ResultType.NotFound);
+    }
+
+    [Fact]
+    public async Task Update_Should_Return_ValidationError_When_Message_Inactive()
+    {
+        var orgId = Guid.NewGuid();
+        var messageId = Guid.NewGuid();
+
+        var message = new Message
+        {
+            Id = messageId,
+            OrganizationId = orgId,
+            IsActive = false
+        };
+
+        _repositoryMock
+            .Setup(r => r.GetByIdAsync(orgId, messageId))
+            .ReturnsAsync(message);
+
+        var result = await _logic.UpdateAsync(orgId, messageId, "Title", "Valid content here");
+
+        result.Type.Should().Be(ResultType.ValidationError);
+    }
+
+    [Fact]
+    public async Task Delete_Should_Return_NotFound_When_Message_Not_Exists()
+    {
+        var orgId = Guid.NewGuid();
+        var messageId = Guid.NewGuid();
+
+        _repositoryMock
+            .Setup(r => r.GetByIdAsync(orgId, messageId))
+            .ReturnsAsync((Message?)null);
+
+        var result = await _logic.DeleteAsync(orgId, messageId);
+
+        result.Type.Should().Be(ResultType.NotFound);
+    }
+}
