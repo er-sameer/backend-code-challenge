@@ -1,0 +1,81 @@
+Q1: Describe your implementation approach and the key decisions you made.
+
+For this task, I focused on keeping things clean and straightforward. My main goal was to build a REST API that follows good practices without overcomplicating it.
+
+I started by creating a MessagesController and structured the routes under /api/v1/organizations/{organizationId}/messages so that messages are clearly scoped to an organization. That way, there’s no risk of accidentally accessing messages from another organization.
+
+I injected the IMessageRepository using dependency injection so the controller doesn’t directly deal with data storage details. The controller’s responsibility is just to handle HTTP requests and responses — not business logic.
+
+For each endpoint, I made sure to return proper HTTP status codes. For example:
+
+200 OK for successful GET requests
+
+201 Created for POST, using CreatedAtAction
+
+204 NoContent for successful updates and deletes
+
+404 NotFound if a message doesn’t exist
+
+400 BadRequest for invalid input
+
+I also used async methods everywhere to keep the API scalable and consistent with modern ASP.NET Core practices.
+
+Overall, I tried to keep the implementation simple, readable, and aligned with REST conventions.
+
+
+
+
+2: What would you improve or change if you had more time?
+
+
+
+If I had more time, I would definitely improve a few areas.
+
+First, I would introduce DTOs instead of directly using the entity model in the controller. That helps avoid over-posting issues and gives better control over the API contract.
+
+Second, I’d move validation to a proper validation layer using something like FluentValidation. That keeps the controller cleaner and makes validation rules easier to manage.
+
+I would also add logging using ILogger to make debugging and monitoring easier in a real environment.
+
+Another improvement would be adding pagination and filtering to the GET endpoint, especially if the dataset grows large.
+
+Finally, I’d add proper unit and integration tests to make sure the API is reliable and future changes don’t break existing functionality.
+
+So basically, the current solution works and is clean, but with more time I would focus on making it more production-ready and robust.
+
+
+
+
+
+Q3: How did you approach the validation requirements and why?
+
+
+For this task, I made a conscious decision to move all validation into the MessageLogic class instead of keeping it inside the controller. I treated the validation rules as business rules rather than simple input checks. For example, ensuring the title is unique within an organization or preventing updates to inactive messages are domain-level constraints, not just request validation. Because of that, it made more sense to centralize those rules in the logic layer where business decisions belong.
+
+I approached validation in layers. First, I handled basic input validation such as required fields and length constraints for title and content. Then I validated business-specific rules like checking for duplicate titles within the same organization, which required querying the repository. I also ensured that update and delete operations respected the active state of the message. I avoided throwing exceptions for expected validation failures and instead returned structured result types so that the controller could translate them into appropriate HTTP responses. This approach keeps the controller thin, makes the logic easier to test in isolation, and clearly separates responsibilities between layers.
+
+
+
+4: What changes would you make to this implementation for a production environment?
+
+In a production environment, I would strengthen the implementation in a few important areas. First, I would enforce title uniqueness at the database level with a proper unique constraint in addition to validating it in the logic layer. That ensures data integrity even if multiple requests are processed concurrently. I would also avoid loading all messages to check for duplicates and instead add a more efficient repository method that performs a direct existence check.
+
+I would introduce DTOs so the API layer does not directly expose domain entities. That improves flexibility and prevents accidental over-posting issues. For validation, I would likely use a dedicated validation library such as FluentValidation to make the rules more declarative and maintainable. I would also add proper logging, centralized exception handling middleware, and more comprehensive automated tests. While the current implementation satisfies the assignment and keeps responsibilities clearly separated, in a real system I would focus more on scalability, performance optimization, and resilience to edge cases.
+
+
+
+5: Explain your testing strategy and the tools you chose.
+
+For the unit tests, my main goal was to validate the business logic in isolation without involving the database or the API layer. Since the validation rules and domain decisions are implemented inside MessageLogic, I focused on testing that class directly. I mocked the IMessageRepository using Moq so I could fully control the repository behavior and simulate different scenarios like duplicate titles or non-existent messages. This ensured the tests were deterministic and not dependent on external systems.
+
+I chose xUnit because it is widely used in the .NET ecosystem and integrates well with modern .NET projects. It keeps the test structure clean and simple. I used FluentAssertions to make the assertions more expressive and readable, which improves maintainability and makes test failures easier to understand. My strategy was to test behavior rather than implementation details. Each test covers a single business rule, such as duplicate title detection or preventing updates to inactive messages, so that failures clearly indicate which rule is broken. This approach keeps the tests focused, reliable, and easy to extend.
+
+
+
+6: What other scenarios would you test in a real-world application?
+
+In a real-world application, I would expand the test coverage beyond the basic validation scenarios. I would test edge cases such as boundary values for title and content length to ensure the minimum and maximum constraints behave exactly as expected. I would also test concurrent scenarios where two requests attempt to create messages with the same title at the same time, especially if uniqueness is enforced at the database level.
+
+Additionally, I would test that the UpdatedAt field is properly set during updates and not modified during other operations. I would include tests to verify that inactive messages are excluded from retrieval if that is part of the business requirement. I would also add integration tests that involve the full request pipeline to ensure that the controller, logic, and repository layers work together correctly.
+
+Beyond functional correctness, I would consider testing error handling, logging behavior, and performance under load depending on the system requirements. The idea would be to not only verify that the business rules work in isolation but also ensure the system behaves reliably under realistic conditions.
