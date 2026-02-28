@@ -1,4 +1,5 @@
 using CodeChallenge.Api.Models;
+using MessagesApi.Models;
 
 namespace CodeChallenge.Api.Repositories;
 

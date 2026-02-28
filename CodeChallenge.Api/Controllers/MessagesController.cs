@@ -34,11 +34,15 @@ public class MessagesController : ControllerBase
         // TODO: Implement
         // throw new NotImplementedException();
         var message = await _repository.GetByIdAsync(organizationId, id);
+        var result = await _logic.GetByIdAsync(organizationId, id);
 
         if (message == null)
             return NotFound(new { message = "Message not found" });
 
-        return Ok(message);
+        if (!result.Success)
+            return NotFound(new { message = result.Error });
+
+        return Ok(result.Data);
 
     }
 
@@ -47,6 +51,11 @@ public class MessagesController : ControllerBase
     {
         // TODO: Implement
         // throw new NotImplementedException();
+        
+        var created = await _repository.CreateAsync(message);
+
+        var result = await _logic.CreateAsync(organizationId, request.Title, request.Content);
+
         if (string.IsNullOrWhiteSpace(request.Text))
             return BadRequest(new { message = "Text cannot be empty" });
 
@@ -56,12 +65,14 @@ public class MessagesController : ControllerBase
             Text = request.Text.Trim()
         };
 
-        var created = await _repository.CreateAsync(message);
 
-        return CreatedAtAction(
-            nameof(GetMessage),
-            new { organizationId, id = created.Id },
-            created);
+        if (!result.Success)
+            return BadRequest(new { message = result.Error });
+
+        return CreatedAtAction(nameof(GetById),
+            new { organizationId, id = result.Data!.Id },
+            result.Data);
+
 
     }
 
